@@ -493,7 +493,7 @@ typedef NS_ENUM(NSInteger,VPTestHeartState) {//测试心率过程中的状态变
 
 ### 返回数据
 
-```json
+```objc
 {
  "10:40" = {
  diastolic = 0;//高压值
@@ -555,7 +555,7 @@ typedef NS_ENUM(NSInteger,VPTestHeartState) {//测试心率过程中的状态变
 
 > 特别说明: 心率平均值：10：30 就是10：30-11：00的平均值 11：00就是11：00-11：30的平均值，运动量和步数是半小时内所有值累加的
 
-```json
+```objc
 {
  "10:30" = {
  heartValue = 0;//半小时心率平均值
