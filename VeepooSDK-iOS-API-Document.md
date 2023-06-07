@@ -1,6 +1,9 @@
-| 版本  | 修改内容 | 修改日期   |
-| ----- | -------- | ---------- |
-| 1.0.0 | SDK初版  | 2023.05.15 |
+# VeepooSDK iOS API 文档
+
+| 版本  | 修改内容         | 修改日期   |
+| ----- | ---------------- | ---------- |
+| 1.0.0 | SDK初版          | 2023.05.15 |
+| 1.0.1 | 添加语言设置文档 | 2023.06.06 |
 
 # SDK初始化
 
@@ -248,6 +251,33 @@ public func synchoronusPersonlInfo(personalInfo: UserModel, result: ((Bool) -> V
     }
 }
 ```
+
+
+
+# 设置设备语言
+
+设置语言，如果设备上没有的语言，则默认显示英语, 建议使用自动SDK跟随手机语言设置，如果使用此接口务必将 `VPBleCentralManage`中的`systemLanguage`此值设为 **NO**
+
+### 前提
+
+* 设备已连接
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+### 接口
+
+```objective-c
+- (void)veepooSDKSettingLanguage:(UInt8)languageType result:(void(^)(BOOL success))settingLangueResult;
+```
+
+### 参数解释
+
+|        参数         |       参数类型        |                             备注                             |
+| :-----------------: | :-------------------: | :----------------------------------------------------------: |
+|    languageType     |         UInt8         | 中文(1) 英文(2) 日语(3) 韩语(4) 德语(5) 俄语(6) 西班牙(7) 意大利(8) 法语(9) 越南语(10) 葡萄牙语(11) 泰语(13) 波兰(14) 瑞典(15) 土耳其(16) 荷兰语(17) 捷克语(18) |
+| settingLangueResult | void(^)(BOOL success) |                        设置的回调结果                        |
 
 
 
@@ -1919,7 +1949,7 @@ VPBleCentralManage.sharedBleManager().peripheralManage.receiveDeviceSearchIphone
 typedef NS_ENUM(NSUInteger, VPSearchDeviceFunctionState) {
     VPSearchDeviceFunctionStateUnsupported,   // 功能不支持
     VPSearchDeviceFunctionStateEnter,         // 设备进入了查找状态
-    VPSearchDeviceFunctionStateExit,          // 设备推出了查找状态
+    VPSearchDeviceFunctionStateExit,          // 设备退出了查找状态
     VPSearchDeviceFunctionStateTimeout,       // 设备查找超时
 };
 ```
