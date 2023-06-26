@@ -1,9 +1,10 @@
 # VeepooSDK iOS API 文档
 
-| 版本  | 修改内容         | 修改日期   |
-| ----- | ---------------- | ---------- |
-| 1.0.0 | SDK初版          | 2023.05.15 |
-| 1.0.1 | 添加语言设置文档 | 2023.06.06 |
+| 版本  | 修改内容                                                  | 修改日期   |
+| ----- | --------------------------------------------------------- | ---------- |
+| 1.0.0 | SDK初版                                                   | 2023.05.15 |
+| 1.0.1 | 添加语言设置文档                                          | 2023.06.06 |
+| 1.0.2 | 添加公英制单位切换、12/24小时切换、以及其他个性化设置文档 | 2023.06.26 |
 
 # SDK初始化
 
@@ -278,6 +279,216 @@ public func synchoronusPersonlInfo(personalInfo: UserModel, result: ((Bool) -> V
 | :-----------------: | :-------------------: | :----------------------------------------------------------: |
 |    languageType     |         UInt8         | 中文(1) 英文(2) 日语(3) 韩语(4) 德语(5) 俄语(6) 西班牙(7) 意大利(8) 法语(9) 越南语(10) 葡萄牙语(11) 泰语(13) 波兰(14) 瑞典(15) 土耳其(16) 荷兰语(17) 捷克语(18) |
 | settingLangueResult | void(^)(BOOL success) |                        设置的回调结果                        |
+
+
+
+#  设备公英制单位切换与读取
+
+### 前提
+
+* 设备已连接
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+获取途径：**VPBleCentralManage.sharedBleManager().peripheralManage**
+
+### 接口
+
+```objective-c
+- (void)veepooSDKSettingBaseFunctionType:(VPSettingBaseFunctionSwitchType)baseFunctionType settingState:(VPSettingFunctionState)settingState completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
+```
+
+### 参数解释
+
+|         参数         |            参数类型             |                             备注                             |
+| :------------------: | :-----------------------------: | :----------------------------------------------------------: |
+|   baseFunctionType   | VPSettingBaseFunctionSwitchType |                     传入VPSettingMetric                      |
+|     settingState     |     VPSettingFunctionState      | 公制：传入VPSettingFunctionOpen   英制：传入VPSettingFunctionClose                           读取：传入VPReadFunctionState |
+| settingCompleteBlock | VPSettingFunctionCompleteState  |              设置或者读取某个功能完成之后的状态              |
+
+```objective-c
+typedef NS_ENUM(NSInteger, VPSettingFunctionCompleteState) {//设置某个功能完成之后的状态
+    VPFunctionCompleteUnknown = 0, //设备没有此功能
+    VPFunctionCompleteOpen = 1,//（公制）
+    VPFunctionCompleteClose = 2,//（英制）
+    VPFunctionCompleteFailure = 3,//设置或者读取失败
+    VPFunctionCompleteComplete = 4,//设置完成，针对Data设置的回复
+};
+```
+
+### 使用举例
+
+```swift
+   peripheralM.baseFunctionType(type: .metric, settingState: .init(rawValue: (preferenceM.preference.metricImperialUnit.rawValue + 1)) ?? .settingFunctionOpen, completeBlock: nil)
+```
+
+
+
+
+
+# 设备12/24小时切换与读取
+
+### 前提
+
+* 设备已连接
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+获取途径：**VPBleCentralManage.sharedBleManager().peripheralManage**
+
+### 接口
+
+```objective-c
+- (void)veepooSDKSettingBaseFunctionType:(VPSettingBaseFunctionSwitchType)baseFunctionType settingState:(VPSettingFunctionState)settingState completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
+```
+
+### 参数解释
+
+|         参数         |            参数类型             |                             备注                             |
+| :------------------: | :-----------------------------: | :----------------------------------------------------------: |
+|   baseFunctionType   | VPSettingBaseFunctionSwitchType |                   传入VPSettingTimeFormat                    |
+|     settingState     |     VPSettingFunctionState      | 24小时：传入VPSettingFunctionOpen   12小时：传入VPSettingFunctionClose                           读取：传入VPReadFunctionState |
+| settingCompleteBlock | VPSettingFunctionCompleteState  |                  设置某个功能完成之后的状态                  |
+
+```objective-c
+typedef NS_ENUM(NSInteger, VPSettingFunctionCompleteState) {//设置某个功能完成之后的状态
+    VPFunctionCompleteUnknown = 0, //设备没有此功能
+    VPFunctionCompleteOpen = 1,//（24小时）
+    VPFunctionCompleteClose = 2,//（12小时）
+    VPFunctionCompleteFailure = 3,//设置或者读取失败
+    VPFunctionCompleteComplete = 4,//设置完成，针对Data设置的回复
+};
+```
+
+### 使用举例
+
+```swift
+ peripheralM.baseFunctionType(type: .timeFormat, settingState: .init(rawValue: sysHourFormat.rawValue) ?? .settingFunctionOpen, completeBlock: nil)
+```
+
+
+
+# 设备其他个性化设置与读取
+
+### 前提
+
+* 设备已连接
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+获取途径：**VPBleCentralManage.sharedBleManager().peripheralManage**
+
+### 接口
+
+```objective-c
+- (void)veepooSDKSettingBaseFunctionType:(VPSettingBaseFunctionSwitchType)baseFunctionType settingState:(VPSettingFunctionState)settingState completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
+```
+
+### 参数解释
+
+|         参数         |            参数类型             |                  备注                  |
+| :------------------: | :-----------------------------: | :------------------------------------: |
+|   baseFunctionType   | VPSettingBaseFunctionSwitchType |       各项个性化设置，枚举值如下       |
+|     settingState     |     VPSettingFunctionState      |    设置或者读取某个功能，枚举值如下    |
+| settingCompleteBlock | VPSettingFunctionCompleteState  | 设置某个功能完成之后的状态，枚举值如下 |
+
+#### VPSettingBaseFunctionSwitchType
+
+备注栏里标 "/" 的，settingState传VPSettingFunctionOpen 为 打开此功能，传VPSettingFunctionClose为关闭此工功能，其他特殊情况见非"/" 备注
+
+|                参数                |                        释义                         |                             备注                             |
+| :--------------------------------: | :-------------------------------------------------: | :----------------------------------------------------------: |
+|         VPSettingRaiseHand         |                   设置抬手亮屏幕                    |                              /                               |
+|        VPSettingDeviceLose         |                     设备防丢失                      |                              /                               |
+|       VPSettingWearDetection       |                      佩戴检测                       |                              /                               |
+|      VPSettingAutomaticHRTest      |                  设置自动心率检测                   |                              /                               |
+|      VPSettingAutomaticBPTest      |                  设置自动血压检测                   |                              /                               |
+|         VPSettingExercise          |       设置运动量过量提醒，主要用在耳机项目上        |                              /                               |
+|    VPSettingVoiceAnnouncements     |   心率、血压、血氧等语音播报，主要用在耳机项目上    |                              /                               |
+|   VPSettingSearchPhoneInterFace    |          设置搜索手机界面是否在手环上显示           |                              /                               |
+|    VPSettingStopwatchInterFace     |            设置秒表界面是否在手环上显示             |                              /                               |
+|     VPSettingOxygenLowerRemind     |                 设置血氧过低后警告                  |                              /                               |
+|         VPSettingLedGrade          | 设置Led灯的等级，关闭是黑人档位，开始是正常肤色档位 |                              /                               |
+|     VPSettingAutomaticHRVTest      |           设置HRV夜间自动检测开关是否开启           |                              /                               |
+|        VPSettingAutoAnswer         |           设置来电自动接听开关，耳机有效            |                              /                               |
+|     VPSettingDisconnectRemind      |                    设置断链提醒                     |                              /                               |
+|         VPSettingSOSRemind         |                SOS，类似查找手机功能                |                              /                               |
+|     VPSettingAutomaticPPGTest      |         脉率自动检测开关,主要是ECG手环使用          |                              /                               |
+|       VPSettingAccurateSleep       |                    精准睡眠开关                     | 暂时无效, 目前使用VPSettingAutomaticPPGTest这个控制, 关闭的同时精准睡眠也会被关闭 |
+|       VPSettingMusicControl        |                      音乐控制                       |                              /                               |
+|      VPSettingLongpressUnlock      |                      长按解锁                       |                              /                               |
+|    VPSettingMessageScreenLight     |                      消息亮屏                       |                              /                               |
+| VPSettingAutomaticTemperatureTest  |                  体温自动检测开关                   |                              /                               |
+|      VPSettingTemperatureUnit      |                    体温单位设置                     |                   1表示摄氏度 2表示华氏度                    |
+|      VPSettingECGNormallyOpen      |                    ECG 常开功能                     |                              /                               |
+| VPSettingAutomaticBloodGlucoseTest |                  血糖自动检测开关                   |                              /                               |
+|            VPSettingMet            |                    梅脱功能开关                     |                              /                               |
+|          VPSettingStress           |                    压力功能开关                     |                              /                               |
+|     VPSettingBloodGlucoseUnit      |                    血糖单位设置                     |                    1表示mmol/L 2表示mg/dl                    |
+|    VPSettingAutomaticOxygenTest    |                  血氧夜间自动检测                   |                              /                               |
+
+#### VPSettingFunctionState
+
+```objective-c
+typedef NS_ENUM(NSInteger, VPSettingFunctionState) {//设置获取读取某个功能
+    VPReadFunctionState = 0, //读取某个功能的开关和有无
+    VPSettingFunctionOpen = 1,//打开某个功能
+    VPSettingFunctionClose = 2,//关闭某个功能
+    VPSettingFunctionCancel = 3,//现在仅动态血压校准有效
+    VPSettingFunction = 4,//设置某个功能
+};
+
+```
+
+#### VPSettingFunctionCompleteState
+
+```objective-c
+typedef NS_ENUM(NSInteger, VPSettingFunctionCompleteState) {//设置某个功能完成之后的状态
+    VPFunctionCompleteUnknown = 0, //设备没有此功能
+    VPFunctionCompleteOpen = 1,//此功能已经打开 
+    VPFunctionCompleteClose = 2,//此功能已经关闭
+    VPFunctionCompleteFailure = 3,//设置或者读取失败
+    VPFunctionCompleteComplete = 4,//设置完成，针对Data设置的回复
+};
+```
+
+### 使用举例
+
+```swift
+ @objc func baseFunctionOpenOrCloseRemindAction(sender: UISwitch)  {//开始设置信息提醒的开关功能
+        if VPBleCentralManage.sharedBleManager().isConnected == false {
+            print();
+            _ = AppDelegate.showHUD(message: "设备未连接,设置失败", hudModel: MBProgressHUDModeText, showView: view)
+            self.perform(#selector(settingBaseFunctionRemindFarilure(sender:)), with: sender, afterDelay: 0.5)
+            return
+        }
+         VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingBaseFunctionType(VPSettingBaseFunctionSwitchType(rawValue: sender.tag)!, settingState: VPSettingFunctionState(rawValue: sender.isOn ? 1 : 2)!) {[weak self] (settingFunctionCompleteState) in
+            if self == nil {
+                return
+            }
+            switch settingFunctionCompleteState {
+            case .functionCompleteUnknown:
+                _ = AppDelegate.showHUD(message: "没有此功能", hudModel: MBProgressHUDModeText, showView: (self?.view)!)
+                fallthrough
+            case .functionCompleteFailure:
+                self?.perform(#selector(self?.settingBaseFunctionRemindFarilure(sender:)), with: sender, afterDelay: 0.5)
+                _ = AppDelegate.showHUD(message: "设置失败", hudModel: MBProgressHUDModeText, showView: (self?.view)!)
+            case .functionCompleteOpen:
+                _ = AppDelegate.showHUD(message: "设置成功，已经开启", hudModel: MBProgressHUDModeText, showView: (self?.view)!)
+            case .functionCompleteClose:
+                _ = AppDelegate.showHUD(message: "设置成功，已经关闭", hudModel: MBProgressHUDModeText, showView: (self?.view)!)
+            case .functionCompleteComplete:
+                _ = AppDelegate.showHUD(message: "设置完成闭", hudModel: MBProgressHUDModeText, showView: (self?.view)!)
+            }
+        }
+    }
+```
 
 
 
