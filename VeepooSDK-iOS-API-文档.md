@@ -1,10 +1,11 @@
 # VeepooSDK iOS API 文档
 
-| 版本  | 修改内容                                                  | 修改日期   |
-| ----- | --------------------------------------------------------- | ---------- |
-| 1.0.0 | SDK初版                                                   | 2023.05.15 |
-| 1.0.1 | 添加语言设置文档                                          | 2023.06.06 |
-| 1.0.2 | 添加公英制单位切换、12/24小时切换、以及其他个性化设置文档 | 2023.06.26 |
+| 版本  | 修改内容                                                     | 修改日期   |
+| ----- | ------------------------------------------------------------ | ---------- |
+| 1.0.0 | SDK初版                                                      | 2023.05.15 |
+| 1.0.1 | 添加语言设置文档                                             | 2023.06.06 |
+| 1.0.2 | 添加公英制单位切换、12/24小时切换、以及其他个性化设置文档    | 2023.06.26 |
+| 1.0.3 | 添加部分功能状态监听接口、新增127种运动枚举、体温支持获取原始温度(体表温度)、支持自扫描连接、添加设备时间设置接口等 | 2023.08.24 |
 
 # SDK初始化
 
@@ -19,9 +20,9 @@
 
 注意⚠️，iOS因为系统原因，允许多个应用同时连接同一个外围设备，如果您的手机中存在H Band或SDK DEMO，请勿同时连接同一个设备，可能回触发读取数据的死循环，引起异常。
 
-设备端自动测量产生的数据，可以通过SDK的相关接口将这些数据读取到APP端。读取这些自动测量产生的数据，SDK提供了两套方式，一种是SDK内部的DB持久化，用户调用**【日常数据读取接口】等**完成之后，从DB中获取持久化的数据对象。另一种是直接通过接口读取数据，由SDK外部自行进行持久化操作。
+设备端自动测量产生的数据，可以通过SDK的相关接口将这些数据读取到APP端。读取这些自动测量产生的数据，SDK提供了两套方式，一种是SDK内部的DB持久化，用户调用 **【日常数据读取接口】等** 完成之后，从DB中获取持久化的数据对象。另一种是直接通过接口读取数据，由SDK外部自行进行持久化操作。
 
-建议使用SDK持久化的方式，集成难度较低，大多数客户都选择该种方式。且SDK主要维护力度在持久化的方式。
+建议使用SDK持久化的方式，集成难度较低，大多数客户都选择该种方式。
 
 SDK持久化方式：
 
@@ -61,11 +62,28 @@ VPBleCentralManage.sharedBleManager().peripheralManage = VPPeripheralAddManage.s
 - (void)veepooSDKStartScanDeviceAndReceiveScanningDevice:(ReceiveScanningDevice)scanningDevice;
 ```
 
-## 参数解释
+### 参数解释
 
 | 参数           | 参数类型                                     | 备注     |
 | -------------- | -------------------------------------------- | -------- |
 | scanningDevice | void(^）(VPPeripheralModel *peripheralModel) | 设备模型 |
+
+### 自定义扫描
+
+当需要集成多家SDK场景时，无法使用内部扫描情况下使用。
+
+参数`CBPeripheral` 由外界的 `CBCentralManager` 实现扫描委托方法中得到，相关代码可以参考Demo中的`VPCustomScanManage` 类
+
+内部会重新执行扫描，扫到相同UUID的 `CBPeripheral` 才发起连接
+
+```objective-c
+///自行实现扫描连接设备时使用，适合集成多家SDK场景，连接状态使用：VPBleConnectStateChangeBlock
+///不可与 {@link veepooSDKConnectDevice:deviceConnectBlock:} 混用
+- (void)veepooSDKSelfScanConnectDevice:(CBPeripheral *)peripheral
+                    deviceConnectBlock:(DeviceConnectBlock)connectBlock;
+```
+
+
 
 # 停止扫描
 
@@ -257,7 +275,11 @@ public func synchoronusPersonlInfo(personalInfo: UserModel, result: ((Bool) -> V
 
 # 设置设备语言
 
-设置语言，如果设备上没有的语言，则默认显示英语, 建议使用自动SDK跟随手机语言设置，如果使用此接口务必将 `VPBleCentralManage`中的`systemLanguage`此值设为 **NO**
+设置语言，如果设备上没有的语言，则默认显示英语。
+
+建议使用自动SDK跟随手机语言设置。
+
+如果使用此接口务必将 `VPBleCentralManage`中的`systemLanguage`此值设为 **NO**
 
 ### 前提
 
@@ -277,7 +299,7 @@ public func synchoronusPersonlInfo(personalInfo: UserModel, result: ((Bool) -> V
 
 |        参数         |       参数类型        |                             备注                             |
 | :-----------------: | :-------------------: | :----------------------------------------------------------: |
-|    languageType     |         UInt8         | 中文(1) 英文(2) 日语(3) 韩语(4) 德语(5) 俄语(6) 西班牙(7) 意大利(8) 法语(9) 越南语(10) 葡萄牙语(11) 泰语(13) 波兰(14) 瑞典(15) 土耳其(16) 荷兰语(17) 捷克语(18) |
+|    languageType     |         UInt8         | 中文(1) 英文(2) 日语(3) 韩语(4) 德语(5) 俄语(6) 西班牙(7) 意大利(8) 法语(9) 越南语(10) 葡萄牙语(11) 中文繁体(12) 泰语(13) 波兰(14) 瑞典(15) 土耳其(16) 荷兰语(17) 捷克语(18) 阿拉伯(19) 匈牙利(20) 希腊(21) 罗马尼亚(22) 斯洛伐克(23) 印尼语(24) 巴西葡萄牙语(25) 克罗地亚(26) 立陶宛亚(27) 乌克兰(28) 印地语(29) 希伯来语(30) 丹麦语(31) 波斯语(32) 芬兰语(33) 马来语(34) |
 | settingLangueResult | void(^)(BOOL success) |                        设置的回调结果                        |
 
 
@@ -370,7 +392,63 @@ typedef NS_ENUM(NSInteger, VPSettingFunctionCompleteState) {//设置某个功能
  peripheralM.baseFunctionType(type: .timeFormat, settingState: .init(rawValue: sysHourFormat.rawValue) ?? .settingFunctionOpen, completeBlock: nil)
 ```
 
+# 设备时间设置
 
+### 前提
+
+* 设备已经连接
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+### 接口
+
+```objective-c
+/// 同步时间，特殊情况使用，默认连接的时候会自动同步时间
+/// @param year 年份
+/// @param month 月份 1-12
+/// @param day 日 1-31
+/// @param hour 小时 0-23
+/// @param min 分钟 0-59
+/// @param sec 秒 0-59
+/// @param system 0不设置 1是12小时 2是24小时 如果无用则需要通过开关设置中的制式再设置一遍
+/// @param result 失败/成功结果回调，内部会置空
+- (void)veepooSDKSettingTimeWithYear:(int)year
+                               month:(int)month
+                                 day:(int)day
+                                hour:(int)hour
+                              minute:(int)min
+                              second:(int)sec
+                          timeSystem:(int)system
+                              result:(void(^)(BOOL success))result;
+```
+
+```objective-c
+/// 同步手机当前时间给设备，时间参数由SDK内部自行获取手机当前数据
+/// 本接口不可与 {@link veepooSDKSettingTimeWithYear:month:day:hour:minute:second:timeSystem:result:} 共用
+/// 本接口时间制式设置无效，设置时间制式请调用 {@link veepooSDKSettingBaseFunctionType:settingState:completeBlock:}
+/// @param result 失败/成功结果回调，内部会置空
+- (void)veepooSDKSettingTimeWithResult:(void(^)(BOOL success))result;
+```
+
+### 参数解释
+
+无
+
+### 使用举例
+
+```swift
+veepooBleManager.peripheralManage.veepooSDKSettingTime(withYear: 2023, month: 08, day: 15, hour: 18, minute: 00, second: 00, timeSystem: 0) { success in
+            print(success)
+        }
+```
+
+```swift
+veepooBleManager.peripheralManage.veepooSDKSettingTime { success in
+            print(success)
+        }
+```
 
 # 设备其他个性化设置与读取
 
@@ -388,6 +466,13 @@ typedef NS_ENUM(NSInteger, VPSettingFunctionCompleteState) {//设置某个功能
 
 ```objective-c
 - (void)veepooSDKSettingBaseFunctionType:(VPSettingBaseFunctionSwitchType)baseFunctionType settingState:(VPSettingFunctionState)settingState completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
+```
+
+设备端状态变更监听
+
+```objective-c
+/// 设备端开关状态变更主动上报回调
+@property (nonatomic, copy) void(^deviceFunctionSwitchDidChangeBlock)(void);
 ```
 
 ### 参数解释
@@ -948,7 +1033,7 @@ typedef NS_ENUM(NSInteger,VPTestHeartState) {//测试心率过程中的状态变
 ### 接口
 
 ```objective-c
-- (void)veepooSDK_temperatureTestStart:(BOOL)start result:(void (^)(VPTemperatureTestState state, BOOL enable, NSInteger progress, NSInteger tempValue))result;
+- (void)veepooSDK_temperatureTestStart:(BOOL)start result:(void (^)(VPTemperatureTestState state, BOOL enable, NSInteger progress, NSInteger tempValue, NSInteger originalTempValue))result;
 ```
 
 ### 参数解释
@@ -956,16 +1041,17 @@ typedef NS_ENUM(NSInteger,VPTestHeartState) {//测试心率过程中的状态变
 | 参数   | 参数类型                                                     | 备注              |
 | ------ | ------------------------------------------------------------ | ----------------- |
 | start  | Bool                                                         | YES 开启/ NO 关闭 |
-| result | void (^)(VPTemperatureTestState state, BOOL enable, NSInteger progress, NSInteger tempValue) | 结果回调          |
+| result | void (^)(VPTemperatureTestState state, BOOL enable, NSInteger progress, NSInteger tempValue, NSInteger originalTempValue) | 结果回调          |
 
 ### 回调参数解释
 
-| 参数      | 参数类型               | 备注                         |
-| --------- | ---------------------- | ---------------------------- |
-| state     | VPTemperatureTestState | YES 开启/ NO 关闭            |
-| enable    | BOOL                   | 参数表示设备是否正忙         |
-| progress  | NSInteger              | 表示测量进度（0~100）        |
-| tempValue | NSInteger              | 表示体温值的10倍(单位摄氏度) |
+| 参数              | 参数类型               | 备注                                                     |
+| ----------------- | ---------------------- | -------------------------------------------------------- |
+| state             | VPTemperatureTestState | YES 开启/ NO 关闭                                        |
+| enable            | BOOL                   | 参数表示设备是否正忙                                     |
+| progress          | NSInteger              | 表示测量进度（0~100）                                    |
+| tempValue         | NSInteger              | 表示体温值的10倍(单位摄氏度)                             |
+| originalTempValue | NSInteger              | 表示原始温度值的10倍(单位摄氏度)，对应H Band中的体表温度 |
 
 ```objective-c
 // 体温手动测试/自动监测开关状态
@@ -1053,6 +1139,7 @@ typedef NS_ENUM(NSInteger, VPReadDeviceBaseDataState) {//读取设备基本数�
  VPDeviceTemperatrueDataHourKey: hour, 小时
  VPDeviceTemperatrueDataMinuteKey: minute, 分钟
  VPDeviceTemperatrueDataValueKey: value, 温度值（摄氏度）
+ VPDeviceTemperatrueDataOriginalValueKey: riginalValue, 体表温度值（摄氏度）皮肤温度
  }
  */
 ```
@@ -1817,6 +1904,7 @@ VPMarketDialManager.share().marketDialManager.getVeepooServerAllMarketDials(with
 
 * 需提前获取到 bin 文件的路径
 * bin 文件路径 从 downloadMarketDialBinFileWithModel:success:failure:（下载市场表盘bin文件） 中的success回调获取
+* 注意⚠️表盘文件的文件名不允许修改，手表底层会进行校验
 
 ### 类名
 
@@ -2199,6 +2287,16 @@ typedef NS_ENUM(NSUInteger, VPSearchDeviceFunctionState) {
 - (void)veepooSDKSettingMessageType:(VPSettingMessageSwitchType)messageType settingState:(VPSettingFunctionState)settingState completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
 ```
 
+### 批处理接口
+
+```objective-c
+/// 消息推送(信息提醒) 批处理接口，内部会自动忽略设备不支持的推送类型
+/// @param models 需要处理的推送类型数组
+/// @param settingCompleteBlock 设置状态Block 内部会置空
+- (void)veepooSDKBatchSettingWithMessageTypeModels:(NSArray<VPDeviceMessageTypeModel *> *)models
+                                     completeBlock:(void(^)(VPSettingFunctionCompleteState completeState))settingCompleteBlock;
+```
+
 ### 参数解释
 
 | 参数                 | 参数类型                                              | 备注                                                       |
@@ -2454,6 +2552,24 @@ if VPBleCentralManage.sharedBleManager().peripheralModel.deviceNetVersion == nil
 `VPDFUOperation`
 
 ### 接口
+
+```objective-c
+/// 检查当前设备是否有新固件版本，生产环境请使用本接口，测试可以使用{@link checkDeviceOTAInfoWithDebug:downloadProgress:completionHandler:}
+/// @param downloadProgressBlock 固件下载进度
+/// @param completionHandler 请求完成处理器，newVersion不为空表示有新固件
+- (void)checkDeviceOTAInfoWithDownloadProgress:(void (^)(NSProgress *downloadProgress))downloadProgressBlock
+                             completionHandler:(void (^)(NSString *newVersion, NSString *des, NSError *error))completionHandler;
+
+/// 检查当前设备是否有新固件版本
+/// @param debug 是否为测试环境，⚠️注意生产环境不能使用yes
+/// @param downloadProgressBlock 固件下载进度
+/// @param completionHandler 请求完成处理器，newVersion不为空表示有新固件
+- (void)checkDeviceOTAInfoWithDebug:(BOOL)debug
+                   downloadProgress:(void (^)(NSProgress *downloadProgress))downloadProgressBlock
+                  completionHandler:(void (^)(NSString *newVersion, NSString *des, NSError *error))completionHandler;
+```
+
+
 
 ```objective-c
 /**
@@ -3008,6 +3124,13 @@ let arr = VPDataBaseOperation.veepooSDKGetDeviceRunningData(withDate: 0.getOneDa
                                result:(void(^)(int runningType, BOOL settingSuccess))runningResultBlock;
 ```
 
+监听设备端手环运动结束事件，block触发回调，可以调用读取数据接口
+
+```objective-c
+/// 设备端结束一组运动并产生有效数据时回调
+@property (nonatomic, copy) void(^deviceSportDidFinishBlock)(BOOL success);
+```
+
 ### 参数解释
 
 | 参数名             | 类型               | 备注                                                         |
@@ -3080,6 +3203,133 @@ typedef NS_ENUM(NSInteger,VPDeviceRuningMode) {//运动模式类型
     VPDeviceRuningModeCurling,                  //冰壶
     VPDeviceRuningModePuck,                     //冰球
     VPDeviceRuningModeSled,                     //雪橇
+    VPDeviceRuningModeStrongWalk,               //健走
+    VPDeviceRuningModeTreadmill,                //跑步机
+    VPDeviceRuningModeTrailRunning,             //越野跑
+    VPDeviceRuningModeRaceWalking,              //竞走
+    VPDeviceRuningModeMountainBiking,           //山地骑行
+    VPDeviceRuningModeBmx,                      //小轮车
+    VPDeviceRuningModeOrienteering,             //定向越野
+    VPDeviceRuningModeFishing,                  //钓鱼
+    VPDeviceRuningModeHunt,                     //打猎
+    VPDeviceRuningModeSkateboard,               //滑板
+    VPDeviceRuningModeRollerSkating,            //轮滑
+    VPDeviceRuningModeParkour,                  //跑酷
+    VPDeviceRuningModeAtv,                      //沙滩车
+    VPDeviceRuningModeMotocross,                //越野摩托
+    VPDeviceRuningModeClimbingMachine,          //爬楼机
+    VPDeviceRuningModeSpinningBike,             //动感单车
+    VPDeviceRuningModeIndoorFitness,            //室内健身
+    VPDeviceRuningModeMixedAerobic,             //混合有氧
+    VPDeviceRuningModeCrossTraining,            //交叉训练
+    VPDeviceRuningModeBodybuildingExercise,     //健身操
+    VPDeviceRuningModeGroupGymnastics,          //团体操
+    VPDeviceRuningModeKickboxing,               //搏击操
+    VPDeviceRuningModeStrengthTraining,         //力量训练
+    VPDeviceRuningModeSteppingTraining,         //踏步训练
+    VPDeviceRuningModeCoreTraining,             //核心训练
+    VPDeviceRuningModeFlexibilityTraining,      //柔韧训练
+    VPDeviceRuningModeFreeTraining,             //自由训练
+    VPDeviceRuningModePilates,                  //普拉提
+    VPDeviceRuningModeBattleRope,               //战绳
+    VPDeviceRuningModeStretch,                  //拉伸
+    VPDeviceRuningModeSquareDance,              //广场舞
+    VPDeviceRuningModeBallroomDancing,          //交际舞
+    VPDeviceRuningModeBellyDance,               //肚皮舞
+    VPDeviceRuningModeBallet,                   //芭蕾舞
+    VPDeviceRuningModeHipHop,                   //街舞
+    VPDeviceRuningModeZumba,                    //尊巴
+    VPDeviceRuningModeLatinDance,               //拉丁舞
+    VPDeviceRuningModeJazz,                     //爵士舞
+    VPDeviceRuningModeHipHopDance,              //嘻哈舞
+    VPDeviceRuningModePoleDancing,              //钢管舞
+    VPDeviceRuningModeBreakDance,               //霹雳舞
+    VPDeviceRuningModeNationalDance,            //民族舞
+    VPDeviceRuningModeModernDance,              //现代舞
+    VPDeviceRuningModeDisco,                    //迪斯科
+    VPDeviceRuningModeTapDance,                 //踢踏舞
+    VPDeviceRuningModeWrestling,                //摔跤
+    VPDeviceRuningModeMartialArts,              //武术
+    VPDeviceRuningModeTaiChi,                   //太极
+    VPDeviceRuningModeMuayThai,                 //泰拳
+    VPDeviceRuningModeJudo,                     //柔道
+    VPDeviceRuningModeTaekwondo,                //跆拳道
+    VPDeviceRuningModeKarate,                   //空手道
+    VPDeviceRuningModeFreeSparring,             //自由搏击
+    VPDeviceRuningModeSwordsmanship,            //剑术
+    VPDeviceRuningModeJujitsu,                  //柔术
+    VPDeviceRuningModeFencing,                  //击剑
+    VPDeviceRuningModeBeachSoccer,              //沙滩足球
+    VPDeviceRuningModeBeachVolleyball,          //沙滩排球
+    VPDeviceRuningModeSoftball,                 //垒球
+    VPDeviceRuningModeSquash,                   //壁球
+    VPDeviceRuningModeCroquet,                  //门球
+    VPDeviceRuningModeCricket,                  //板球
+    VPDeviceRuningModePolo,                     //马球
+    VPDeviceRuningModeWallball,                 //墙球
+    VPDeviceRuningModeTakrawBall,               //藤球
+    VPDeviceRuningModeDodgeball,                //躲避球
+    VPDeviceRuningModeWaterPolo,                //水球
+    VPDeviceRuningModeShuttlecock,              //毽球
+    VPDeviceRuningModeIndoorSoccer,             //室内足球
+    VPDeviceRuningModeSandbagBall,              //沙包球
+    VPDeviceRuningModeBocceBall,                //地掷球
+    VPDeviceRuningModeJaileyball,               //回力球
+    VPDeviceRuningModeFloorball,                //地板球
+    VPDeviceRuningModeOutdoorBoating,           //户外划船
+    VPDeviceRuningModeKayak,                    //皮划艇
+    VPDeviceRuningModeDragonBoat,               //龙舟
+    VPDeviceRuningModePaddleBoard,              //桨板冲浪
+    VPDeviceRuningModeIndoorFillingWaves,       //室内充浪
+    VPDeviceRuningModeDrifting,                 //漂流
+    VPDeviceRuningModeWaterSkiing,              //滑水
+    VPDeviceRuningModeSnowboarding,             //双板滑雪
+    VPDeviceRuningModeSnowboard,                //单板滑雪
+    VPDeviceRuningModeAlpineSkiing,             //高山滑雪
+    VPDeviceRuningModeCrossCountrySkiing,       //越野滑雪
+    VPDeviceRuningModeOrienteeringSki,          //定向滑雪
+    VPDeviceRuningModeBathlon,                  //冬季两项
+    VPDeviceRuningModeOutdoorSkating,           //户外滑冰
+    VPDeviceRuningModeIndoorSkating,            //室内滑冰
+    VPDeviceRuningModeSnowCar,                  //雪车
+    VPDeviceRuningModeSnowmobile,               //雪地摩托
+    VPDeviceRuningModeSnowshoeing,              //雪鞋健行
+    VPDeviceRuningModeHulaHoop,                 //呼啦圈
+    VPDeviceRuningModeFrisbee,                  //飞盘
+    VPDeviceRuningModeDart,                     //飞镖
+    VPDeviceRuningModeFlyAKite,                 //放风筝
+    VPDeviceRuningModeTugOfWar,                 //拔河
+    VPDeviceRuningModeShuttlecockKicking,       //踢毽子
+    VPDeviceRuningModeESports,                  //电子竞技
+    VPDeviceRuningModeWanderingMachine,         //漫步机
+    VPDeviceRuningModeSwing,                    //秋千
+    VPDeviceRuningModeShuffleboard,             //沙狐球
+    VPDeviceRuningModeTableSoccer,              //桌上足球
+    VPDeviceRuningModeSomatosensoryGame,        //体感游戏
+    VPDeviceRuningModeInternationalChess,       //国际象棋
+    VPDeviceRuningModeDraughts,                 //国际跳棋
+    VPDeviceRuningModeGo,                       //围棋
+    VPDeviceRuningModeBridge,                   //桥牌
+    VPDeviceRuningModeBoardGame,                //桌游
+    VPDeviceRuningModeArchery,                  //射箭
+    VPDeviceRuningModeEquestrianSports,         //马术运动
+    VPDeviceRuningModeClimbingTheStairs,        //爬楼
+    VPDeviceRuningModeDrive,                    //驾车
+    VPDeviceRuningModeSeatedPush,               //坐姿推举
+    VPDeviceRuningModeSeatedChestPress,         //坐姿胸部推举
+    VPDeviceRuningModeBarbell,                  //杠铃
+    VPDeviceRuningModeLongDistanceRunning,      //长跑
+    VPDeviceRuningModeFullSpeedRun,             //全速跑
+    VPDeviceRuningModeVariableSpeedRun,         //变速跑
+    VPDeviceRuningModeRaceRiding,               //赛场骑行
+    VPDeviceRuningModeMilitaryChess,            //军棋
+    VPDeviceRuningModeMahjong,                  //麻将
+    VPDeviceRuningModePoker,                    //扑克
+    VPDeviceRuningModeGobang,                   //五子棋
+    VPDeviceRuningModeChineseChess,             //中国象棋
+    VPDeviceRuningModeHighJump,                 //跳高
+    VPDeviceRuningModeLongJump,                 //跳远
+    VPDeviceRuningModeSpinningTop,              //打陀螺
 };
 ```
 
@@ -3099,8 +3349,6 @@ VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingDeviceRun
             // to do ...
         }
 ```
-
-
 
 # 天气功能
 
