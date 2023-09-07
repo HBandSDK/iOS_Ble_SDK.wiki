@@ -6,6 +6,7 @@
 | 1.0.1 | 添加语言设置文档                                             | 2023.06.06 |
 | 1.0.2 | 添加公英制单位切换、12/24小时切换、以及其他个性化设置文档    | 2023.06.26 |
 | 1.0.3 | 添加部分功能状态监听接口、新增127种运动枚举、体温支持获取原始温度(体表温度)、支持自扫描连接、添加设备时间设置接口等 | 2023.08.24 |
+| 1.0.4 | 添加获取设备充电状态和电量接口                               | 2023.09.07 |
 
 # SDK初始化
 
@@ -184,6 +185,9 @@ VPBleCentralManage.sharedBleManager().veepooSDKDisconnectDevice()
 ```objc
 // 读取设备的电池电量
 - (void)veepooSDKReadDeviceBatteryInfo:(void(^)(BOOL isPercent, BOOL percenTypeIsLowBat, NSUInteger battery))deviceBatteryInfoBlock;
+
+// 带充电状态的接口
+- (void)veepooSDKReadDeviceBatteryAndChargeInfo:(void(^)(BOOL isPercent, VPDeviceChargeState chargeState, BOOL percenTypeIsLowBat, NSUInteger battery))deviceBatteryInfoBlock
 ```
 
 ### 参数解释
@@ -193,6 +197,20 @@ VPBleCentralManage.sharedBleManager().veepooSDKDisconnectDevice()
 | isPercent          | BOOL       | 表示电量是否为百分比                                         |
 | percenTypeIsLowBat | BOOL       | 表示isPercent为真的情况下，设备是否为低电状态；              |
 | battery            | NSUInteger | 电池电量，如果为百分比电量，则范围为[0, 100] 否则表示电池的格数，[0, 4] |
+
+| 参数        | 参数类型            | 备注                           |
+| ----------- | ------------------- | ------------------------------ |
+| chargeState | VPDeviceChargeState | 设备充电状态，枚举类型详见下方 |
+
+```objective-c
+// 设备的充电状态
+typedef NS_ENUM(NSUInteger, VPDeviceChargeState) {
+    VPDeviceChargeStateNormal = 0,      // 设备在正常使用，没有充电
+    VPDeviceChargeStateCharging,        // 充电中
+    VPDeviceChargeStateLowPressure,     // 低压状态，已被废弃
+    VPDeviceChargeStateFull             // 充满状态，不可靠
+};
+```
 
 ### 示例代码
 
@@ -204,7 +222,23 @@ VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKReadDeviceBatter
         }
 ```
 
+带充电状态的示例
 
+```swift
+veepooBleManager.peripheralManage.veepooSDKReadDeviceBatteryAndChargeInfo { [weak self]isPercent, chargeState, percenTypeIsLowBat, battery in
+            let str = isPercent ? "电量" : "电压"
+            var state = "正常使用"
+            if chargeState == .charging {
+                state = "充电中"
+            }
+            if chargeState == .full {
+                state = "已充满"
+            }
+            print("充电状态：\(state)")
+            let percentSign = isPercent ? "%" : ""
+            self?.vpDeviceBatteryLevelLabel.text = "电池" + str + ":" + String(battery) + percentSign
+        }
+```
 
 # 同步个人信息到设备
 
