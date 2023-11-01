@@ -7,6 +7,8 @@
 | 1.0.2 | 添加公英制单位切换、12/24小时切换、以及其他个性化设置文档    | 2023.06.26 |
 | 1.0.3 | 添加部分功能状态监听接口、新增127种运动枚举、体温支持获取原始温度(体表温度)、支持自扫描连接、添加设备时间设置接口等 | 2023.08.24 |
 | 1.0.4 | 添加获取设备充电状态和电量接口                               | 2023.09.07 |
+| 1.0.5 | 表盘传输和OTA添加电池电量限制等相关描述                      | 2023.09.11 |
+| 1.0.6 | 添加身体成分、血液成分、血糖多校准、联系人SOS设置、ECG离线存储等相关文档 | 2023.10.31 |
 
 # SDK初始化
 
@@ -169,6 +171,10 @@ VPBleCentralManage.sharedBleManager().veepooSDKDisconnectDevice()
 
 
 # 读取设备电池电量
+
+特别注意⚠️：表盘传输和OTA过程会有较大功耗，需要增加电量限制。手表电量很低时，如果发起表盘传输，在传输过程中手表可能会因低电关机，重新充电后，表盘会变黑。 建议每次传输前，先读取一遍手表当前电量，如果电量状态为低电，则禁止传输。
+
+OTA过程较长，建议电池电量在30%以上，才允许升级。
 
 ### 前提
 
@@ -1463,7 +1469,60 @@ typedef NS_ENUM(NSInteger,VPTestECGState) {//测试ECG过程中的状态变化
 };
 ```
 
+## ECG设备端离线存储数据获取
 
+设备端离线存储数据读取被穿插带日常数据读取接口中
+
+已连接状态下，SDK有监听设备离线测量完成的接口，可以订阅该接口，在触发回调的同时，去触发日常数据读取接口
+
+### 前提
+
+设备支持ECG离线存储功能
+
+### 类名
+
+`VPDataBaseOperation` && `VPPeripheralBaseManage`
+
+### 接口
+
+```objective-c
+/// 获取设备某一天的所有设备端离线存储的ECG数据
+/// @param queryDate 要查询的日期格式为2021-06-07
+/// @param tableID 设备的mac地址，获取哪个设备的数据
++ (NSArray<VPECGTestDataModel *> *)veepooSDKGetDeviceOffStoreECGWithDate:(NSString *)queryDate andTableID:(NSString *)tableID;
+```
+
+设备测量离线存储完成回调接口
+
+```objective-c
+/// 设备端测量离线存储ECG功能完成回调
+@property (nonatomic, copy) void(^deviceTestOffStoreECGDidFinishBlock)(void);
+```
+
+### 参数解释
+
+
+
+### 示例代码
+
+```swift
+private func subscribe() {
+        // 订阅设备端ECG离线测量完成事件
+        VPBleCentralManage.sharedBleManager().peripheralManage.deviceTestOffStoreECGDidFinishBlock = {[weak self] in
+            // 这里调用读取全部日常数据即可
+            self?.reReadAllData()
+        }
+    }
+    
+private func reReadAllData() {
+        VPBleCentralManage.sharedBleManager().peripheralManage.veepooSdkStartReadDeviceAllData {
+            [weak self] (readDeviceBaseDataState, totalDay, currentReadDayNumber, readCurrentDayProgress) in
+            if readDeviceBaseDataState == .complete {
+                print("读取成功")
+            }
+        }
+    }
+```
 
 
 
@@ -1939,6 +1998,7 @@ VPMarketDialManager.share().marketDialManager.getVeepooServerAllMarketDials(with
 * 需提前获取到 bin 文件的路径
 * bin 文件路径 从 downloadMarketDialBinFileWithModel:success:failure:（下载市场表盘bin文件） 中的success回调获取
 * 注意⚠️表盘文件的文件名不允许修改，手表底层会进行校验
+* 手表电量充足。注意⚠️ 表盘传输需要增加一个异常保护场景：手表电量很低时，如果发起表盘传输，在传输过程中手表可能会因低电关机，重新充电后，表盘会变黑。 我们建议每次传输前，先读取一遍手表当前电量，如果电量状态为低电，则禁止传输。
 
 ### 类名
 
@@ -2185,6 +2245,68 @@ typedef NS_ENUM(NSUInteger, VPDeviceContactsOpState) {
     VPDeviceContactsOpStateComplete,        // 操作成功
     VPDeviceContactsOpStateFailure          // 操作失败
 };
+```
+
+## SOS联系人功能
+
+本功能依附于联系人，将联系人设置为SOS联系人，可在设备上触发SOS拨打
+
+### 前提
+
+有联系人功能且支持SOS功能，可通过 `VPBleCentralManage.sharedBleManager().peripheralModel.contactType == 2` 判断
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+### 接口
+
+```objective-c
+/// 通讯录的SOS电话拨打次数 Number of SOS calls made in the address book
+/// @param opCode 操作类型  读取/设置
+/// @param times 次数，请自行限制在 resultBlock 读取返回的[timesMin, timesMax]内，仅设置时有效
+/// @param resultBlock 结果回调，设置操作时 返回的timesMin和timesMax为0
+- (void)veepooSDKSettingDeviceContactsSOSInfoWithOpCode:(VPSOSOperationType)opCode
+                                                  times:(int)times
+                                            resultBlock:(void(^)(VPDeviceContactsOpState state, int times, int timesMin, int timesMax))resultBlock;
+```
+
+### 参数解释
+
+| 参数        | 参数类型           | 备注               |
+| ----------- | ------------------ | ------------------ |
+| opCode      | VPSOSOperationType | 操作类型           |
+| times       | int                | 次数，仅设置时有效 |
+| resultBlock | Block              | 结果回调           |
+
+```objective-c
+// SOS的操作类型
+typedef NS_ENUM(NSUInteger, VPSOSOperationType) {
+    VPSOSOperationTypeSetting,     // 设置
+    VPSOSOperationTypeRead         // 读取
+};
+```
+
+### 使用举例
+
+读取
+
+```swift
+VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingDeviceContactsSOSInfo(withOpCode: .read, times: 0) { (state, curTime, timesMin, timesMax) in
+            if state == .complete {
+                print("curTime:\(curTime), timesMin:\(timesMin), timesMax:\(timesMax)")
+            }
+        }
+```
+
+设置
+
+```swift
+VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingDeviceContactsSOSInfo(withOpCode: .setting, times: 2) { (state, curTime, timesMin, timesMax) in
+            if state == .complete {
+                print("curTime:\(curTime), timesMin:\(timesMin), timesMax:\(timesMax)")
+            }
+        }
 ```
 
 
@@ -2507,7 +2629,11 @@ typedef NS_ENUM(NSInteger, VPDeviceBTState) {
 
 # OTA升级
 
-注意⚠️：SDK使用用户需自行集成产品所属的厂商DFU库
+注意⚠️：
+
+* SDK使用用户需自行集成产品所属的厂商DFU库
+
+* OTA过程较长，如果电池电量不足，传输过程可能会因低电关机，建议电池电量在30%以上，才允许升级；
 
 ## 获取当前固件版本号
 
@@ -3686,6 +3812,77 @@ VPBleCentralManage.sharedBleManager()?.peripheralManage
         })
 ```
 
+## 血糖多校准功能
+
+单校准和多校准互斥，同一项目不会出现都有的情况
+
+### 前提
+
+血糖功能的类型为4(后期可能添加不同的类型，根据具体项目包含的功能判断)
+
+### 类名
+
+`VPPeripheralBaseManage`
+
+### 接口
+
+```objective-c
+/// 血糖多校准的设置/读取，与 {@link: veepooSDKBloodGlucosePersonalWithOpCode:value:open:result:} 互斥
+/// 通过 bloodGlucoseType 判断是否支持多校准，多校准有6个时间段的血糖参考值
+/// @param opCode 1为设置 2为读取
+/// @param model 血糖多校准的模型
+/// @param result 回调函数
+- (void)veepooSDKBloodGlucoseMultiPersonalWithOpCode:(NSInteger)opCode
+                                               model:(VPMultiBloodGlucoseModel *)model
+                                              result:(void(^)(BOOL success, VPMultiBloodGlucoseModel * model))result;
+```
+
+### 参数解释
+
+| 参数名 | 类型                     | 备注                             |
+| ------ | ------------------------ | -------------------------------- |
+| opCode | NSInteger                | 1为设置 2为读取                  |
+| model  | VPMultiBloodGlucoseModel | 多校准的参数模型，读取时可以不传 |
+| result | Block                    | 回调                             |
+
+VPMultiBloodGlucoseModel
+
+| 参数名          | 类型                         | 备注                                      |
+| --------------- | ---------------------------- | ----------------------------------------- |
+| open            | BOOL                         | 是否已开启私人模式                        |
+| beforeBreakfast | VPMultiBloodGlucoseItemModel | 早餐前，只能设置在凌晨2:00点到12:00点之间 |
+| afterBreakfast  | VPMultiBloodGlucoseItemModel | 早餐后                                    |
+| beforeLunch     | VPMultiBloodGlucoseItemModel | 午餐前                                    |
+| afterLunch      | VPMultiBloodGlucoseItemModel | 午餐后                                    |
+| beforeDinner    | VPMultiBloodGlucoseItemModel | 晚餐前                                    |
+| afterDinner     | VPMultiBloodGlucoseItemModel | 晚餐后                                    |
+
+VPMultiBloodGlucoseItemModel
+
+| 参数名 | 类型     | 备注                                               |
+| ------ | -------- | -------------------------------------------------- |
+| hour   | uint8_t  | 小时，24制式，[0, 23]                              |
+| minute | uint8_t  | 分钟，[0, 59]                                      |
+| value  | uint16_t | 对应的血糖值，值域[30, 150]，实际值域为[3.0, 15.0] |
+
+### 使用举例
+
+```swift
+// setting 设置
+        let model:VPMultiBloodGlucoseModel = .init()
+        model.open = true
+        model.beforeBreakfast = VPMultiBloodGlucoseItemModel(hour: 8, minute: 0, value: 8)
+        
+        VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKBloodGlucoseMultiPersonal(withOpCode: 1, model: model) { success, model in
+            if success {
+                guard let model = model else { return }
+                print(model)
+            }
+        }
+```
+
+
+
 ## 血糖单位切换
 
 ### 前提
@@ -3990,7 +4187,7 @@ typedef NS_ENUM(NSInteger, VPSettingFunctionState) {//设置获取读取某个�
 
 设备已连接且支持该功能，调用日常数据读取完成之后，从SDK数据库中获取血氧历史数据
 
-注意，血氧功能为SDK的限制功能，需要先与我司商务联系，进行商务对接。在被限制情况下，仅返回血糖值
+注意，血氧功能为SDK的限制功能，需要先与我司商务联系，进行商务对接。在被限制情况下，仅返回血氧值
 
 ### 类名
 
@@ -4430,6 +4627,279 @@ VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingHealthRem
             }
         } deviceInfoDidChange: { [weak self] model in
             self!.deviceDidChange(model: model)
+        }
+```
+
+
+
+# 身体成分功能
+
+身体成分功能依赖于ECG，与ECG测量姿态一致，在手表正常佩戴情况下，无法自动测量。故该功能只有手动测量，分为指令开启测量和设备端离线测量。
+
+离线测量指该次测量结果存储在手表端中，具有持久化的效果，连接状态下，可以将该数据通过[日常数据读取接口](#日常数据读取功能)读取到SDK中.
+
+### 前提
+
+支持该功能，可通过 `VPBleCentralManage.sharedBleManager().peripheralModel.bodyCompositionType` 判断
+
+### 类名
+
+`VPPeripheralBaseManage`，参考SDK `VPBodyCompositionViewController` 类实现
+
+获取途径：**VPBleCentralManage.sharedBleManager().peripheralManage**
+
+### 接口
+
+```objective-c
+/// 身体成分单次测量开启或关闭
+/// - Parameters:
+///   - start: 开始或关闭
+///   - progress: 进度回调，lead 0表示导联过了(表示手在电极片上)，1表示导联没过
+///   - testResult: 结果回调
+- (void)veepooSDKTestBodyCompositionStart:(BOOL)start
+                                 progress:(void(^)(NSInteger lead, NSProgress *progress))progress
+                               testResult:(void(^)(VPDeviceBodyCompositionState state, VPBodyCompositionValueModel *model))testResult;
+```
+
+```objective-c
+/// 设备端测量身体成分完成回调
+@property (nonatomic, copy) void(^deviceTestBodyCompositionDidFinishBlock)(void);
+```
+
+### 参数解释
+
+| 参数       | 参数类型 | 备注               |
+| ---------- | -------- | ------------------ |
+| start      | BOOL     | 开始或关闭         |
+| progress   | Block    | 进度和导联状态回调 |
+| testResult | Block    | 结果回调           |
+
+```objective-c
+// 设备身体成分测量状态
+typedef NS_ENUM(NSUInteger, VPDeviceBodyCompositionState) {
+    VPDeviceBodyCompositionStateNoFunction,    // 设备没有此功能
+    VPDeviceBodyCompositionStateDeviceBusy,    // 设备正忙不能开始测试
+    VPDeviceBodyCompositionStateOver,          // 测试正常结束，人为结束
+    VPDeviceBodyCompositionStateLowPower,      // 设备低电
+    VPDeviceBodyCompositionStateFailure,       // 测试失败
+    VPDeviceBodyCompositionStateComplete,      // 测试已经完成
+};
+```
+
+VPBodyCompositionValueModel 的参数解释及值域范围 
+
+身高、体重、性别 SDK 内部没有持久化数据，需应用层自行处理
+
+| 参数 | 参数类型 | -               | -                                | -                                  | -                                  | -                                  |
+| ---- | -------- | ---- | ---- | ---- | ---- | ---- |
+|date| 测量日期 yyyy-MM-dd | - | - | - | - | - |
+|testTime| 测量时间(结束时间) HH:mm:ss | **有效范围** | **偏低范围** | **正常范围** | **偏高范围** | **过高范围** |
+|bmi| BMI | [4,1114] kg/m2 | [4,18.5)偏低 | [18.5,24.0)正常 | [24.0,28.0)超重 | [28.0,1114]肥胖 |
+|bodyFatPercentage| 体脂率 | [2,48]% | 男 [2,17], 女 [2,25], 偏低 | 男 [18,22], 女 [26,31], 正常 | 男 [23,29], 女 [32,39], 超重 | 男 [30,48], 女 [40,48], 肥胖 |
+|fatMass| 脂肪量 | [10,248] kg |  |  |  |  |
+|leanBodyMass| 去脂体重 | [1,132] kg | [1,45.8)偏低 | [45.8,55.9], 标准 | (55.9,132], 优秀 |  |
+|muscleRate| 肌肉率 | [39,90]% | [39,68.1), 偏低 | [68.1,84.8], 标准 | (84.8,90], 优秀 |  |
+|muscleMass| 肌肉量 | [9,248] kg | [9,40.8), 偏低 | [40.8,50.8], 标准 | (50.8,248], 优秀 |  |
+|subcutaneousFat| 皮下脂肪 | [1,47]% | [1,8.6), 偏低 | [8.6,16.7], 正常 | (16.7,47], 偏高 |  |
+|bodyMoisture| 体内水分 | [28,79]% | [28,53.4), 偏低 | [53.4,66.6], 标准 | (66.6,79], 优秀 |  |
+|waterContent| 含水量 | [7,217] kg |                                  |                                    |                                    |  |
+|skeletalMuscleRate| 骨骼肌率 | [13,69]% | [13,25), 偏低 | [25,35], 标准 | (35,69], 优秀 |  |
+|boneMass| 骨量 | [2.3,4.8] kg | [2.3,2.9), 偏低 | [2.9,3.7], 标准 | (3.7,4.8], 优秀 |  |
+|proportionOfProtein| 蛋白质占比 | [4,26]% | [4,14.1), 偏低 | [14.1,17.7], 标准 | (17.7,26], 优秀 |  |
+|proteinAmount| 蛋白质量 | [1,71] kg |  |  |  |  |
+|basalMetabolicRate| 基础代谢率 | [25,14995] kcal | [25,1619), 偏低 | [1619,14995], 优秀 |  |  |
+
+
+
+### 示例代码
+
+测量
+
+```swift
+VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKTestBodyCompositionStart(true) { lead, progress in
+            if let progress = progress {
+                print("lead = \(lead), progress = \(progress)")
+            }
+        } testResult: { [weak self]state, model in
+            if state == .complete {
+                if let model = model {
+                    print(model)
+                }
+            }
+            if state == .failure {
+                print("测量失败")
+            }
+            if state == .over {
+                print("手动结束")
+            }
+            self?.opButton.isSelected = false
+        }
+```
+
+离线存储数据获取
+
+```swift
+let tableID = VPBleCentralManage.sharedBleManager()?.peripheralModel.deviceAddress;
+        var date = "2023-09-22"
+        let arr = VPDataBaseOperation.veepooSDKGetDeviceOffStoreBodyComposition(withDate: date, andTableID: tableID)
+        
+        guard let arr = arr else {
+            print("没有数据")
+            return
+        }
+        if arr.isEmpty {
+            print("没有数据")
+            return
+        }
+        print(arr)
+```
+
+
+
+# 血液成分功能
+
+血液成分功能支持校准逻辑，同血压校准类似
+
+有日常数据
+
+### 前提
+
+支持该功能，可通过 `VPBleCentralManage.sharedBleManager().peripheralModel.bloodAnalysisType` 判断
+
+### 类名
+
+`VPPeripheralBaseManage`，参考SDK `VPBloodAnalysisViewController` 类实现
+
+获取途径：**VPBleCentralManage.sharedBleManager().peripheralManage**
+
+### 接口
+
+单次测量
+
+```objective-c
+/// 血液成分单次测量开启或关闭
+/// @param start 开启/关闭
+/// @param isPersonalModel 是否为私人模式
+/// @param progress 进度回调
+/// @param testResult 结果回调
+- (void)veepooSDKTestBloodAnalysisStart:(BOOL)start
+                        isPersonalModel:(BOOL)isPersonalModel
+                               progress:(void(^)(NSProgress *progress))progress
+                             testResult:(void(^)(VPDeviceBloodAnalysisState state, VPBloodAnalysisResultModel *model))testResult;
+```
+
+私人模式
+
+```objective-c
+/// 血液成分私人模式操作
+/// @param opCode  1为设置 2为读取
+/// @param open 是否开启，开启后，则设备端自动测量的血液成分依据设置的私人模式值进行测量
+/// @param model 要设置的私人模式值，读取时可为空
+/// @param result 结果回调
+- (void)veepooSDKBloodAnalysisPersonalWithOpCode:(NSInteger)opCode
+                                            open:(BOOL)open
+                                           model:(VPBloodAnalysisResultModel *)model
+                                          result:(void(^)(BOOL success, BOOL open, VPBloodAnalysisResultModel *model))result;
+```
+
+日常数据
+
+```objective-c
+/// 获取设备某一天的血液成分自动测量数据
+/// @param queryDate 要查询的日期格式为2021-06-07
+/// @param tableID 设备的mac地址，获取哪个设备的数据
++ (NSArray<VPDailyBloodAnalysisModel *> *)veepooSDKGetDeviceBloodAnalysisDataWithDate:(NSString *)queryDate
+                                                                           andTableID:(NSString *)tableID;
+```
+
+### 参数解释
+
+| 参数            | 参数类型 | 备注           |
+| --------------- | -------- | -------------- |
+| start           | BOOL     | 开始或关闭     |
+| isPersonalModel | BOOL     | 是否为私人模式 |
+| progress        | Block    | 进度回调       |
+| testResult      | Block    | 结果回调       |
+
+```objective-c
+// 血液成分测量状态
+typedef NS_ENUM(NSUInteger, VPDeviceBloodAnalysisState) {
+    VPDeviceBloodAnalysisStateNoFunction,    // 设备没有此功能
+    VPDeviceBloodAnalysisStateDeviceBusy,    // 设备正忙不能开始测试
+    VPDeviceBloodAnalysisStateOver,          // 测试正常结束，人为结束
+    VPDeviceBloodAnalysisStateLowPower,      // 设备低电
+    VPDeviceBloodAnalysisStateFailure,       // 测试失败
+    VPDeviceBloodAnalysisStateNotWear,       // 设备佩戴检测未通过
+    VPDeviceBloodAnalysisStateComplete,      // 测试已经完成
+};
+```
+
+VPBloodAnalysisResultModel
+
+| 参数                        | 参数类型 | 备注                                 | 有效范围      | 正常范围                                       |
+| --------------------------- | -------- | ------------------------------------ | ------------- | ---------------------------------------------- |
+| uricAcidValue               | double   | 尿酸 ，一位小数点，单位μmol/L        | [90.0,1000.0] | 男[150.0,420.0]μmol/L<br/>女[90.0,360.0]μmol/L |
+| totalCholesterolValue       | double   | 总胆固醇，二位小数点，单位mmol/L     | [0.01,20.00]  | [2.8,5.17]mmol/L                               |
+| triglycerideValue           | double   | 甘油三酸酯，二位小数点，单位mmol/L   | [0.01,20.00]  | [2.8,5.17]mmol/L                               |
+| highDensityLipoproteinValue | double   | 高密度脂蛋白，二位小数点，单位mmol/L | [0.01,20.00]  | [2.8,5.17]mmol/L                               |
+| lowDensityLipoproteinValue  | double   | 低密度脂蛋白，二位小数点，单位mmol/L | [0.01,20.00]  | [2.8,5.17]mmol/L                               |
+
+单位转换公式:
+
+| 参数                        | 参数名称     | 单位切换        | 转换公式               |
+| --------------------------- | ------------ | --------------- | ---------------------- |
+| uricAcidValue               | 尿酸         | μmol/L => mg/dL | 1μmol/L = 59.5 mg/dL   |
+| totalCholesterolValue       | 总胆固醇     | mmol/L => mg/dL | 38.67mmol/L = 1 mg/dL  |
+| triglycerideValue           | 甘油三酸酯   | mmol/L => mg/dL | 88.545mmol/L = 1 mg/dL |
+| highDensityLipoproteinValue | 高密度脂蛋白 | mmol/L => mg/dL | 38.67mmol/L = 1 mg/dL  |
+| lowDensityLipoproteinValue  | 低密度脂蛋白 | mmol/L => mg/dL | 38.67mmol/L = 1 mg/dL  |
+
+### 示例代码
+
+测量
+
+```swift
+VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKTestBloodAnalysisStart(ture, isPersonalModel: false, progress: { progress in
+            if let progress = progress {
+                print("progress = \(progress)")
+            }
+        }, testResult: { [weak self]state, model in
+            if state == .complete {
+                if let model = model {
+                    print(model)
+                }
+            }
+            if state == .failure {
+                print("测量失败")
+            }
+            if state == .over {
+                print("手动结束")
+            }
+            self?.opButton.isSelected = false
+        })
+```
+
+校准
+
+```swift
+let setModel:VPBloodAnalysisResultModel = .init()
+        setModel.uricAcidValue = 9.4
+        VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKBloodAnalysisPersonal(withOpCode: 1, open: false, model: nil) { success, openState, model in
+            if let model = model {
+                print(model)
+            }
+        }
+```
+
+日常数据
+
+```swift
+let tableID = VPBleCentralManage.sharedBleManager()?.peripheralModel.deviceAddress;
+        let arr = VPDataBaseOperation.veepooSDKGetDeviceBloodAnalysisData(withDate: "2023-10-18", andTableID: tableID)
+        
+        guard let arr = arr else {
+            print("当日没有血液成分数据")
+            return
         }
 ```
 
