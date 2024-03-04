@@ -1775,7 +1775,7 @@ public func getHRVDataFromDB(date: Date) -> [[String : Any]] {
 @property (nonatomic, strong) NSString *insomniaTimes;
 //beginTime开始时间,具体开始入睡多少分钟,endTime结束时间,具体开始入睡多少分钟
 @property (nonatomic, strong) NSArray *insomniaRecord;
-//睡眠曲线，16进制的字符串，客户端解析的时候在转换成数据流，每两个字节代表一个点, 高位在前,低位在后, 其中高3个比特代表睡眠的状态,深睡(0)、浅睡(1)、快速眼动(2)、失眠(3)、苏醒(4) 如0x1000这个数, 取高三位0x1000>>13, 得到的值看是0到5中的哪个。
+//睡眠曲线，16进制的字符串，客户端解析的时候在转换成数据流，每两个字节代表一个点(一分钟), 高位在前,低位在后, 其中高3个比特代表睡眠的状态,深睡(0)、浅睡(1)、快速眼动(2)、失眠(3)、苏醒(4) 如0x1000这个数, 取高三位0x1000>>13, 得到的值看是0到4中的哪个。
 @property (nonatomic, strong) NSString *sleepLine;
 
 //根据曲线转换的失眠时长
@@ -1788,7 +1788,21 @@ public func getHRVDataFromDB(date: Date) -> [[String : Any]] {
 @end
 ```
 
+睡眠曲线解析方法:
 
+`VPAccurateSleepModel`
+
+```objective-c
+/* 
+ sleepLine 睡眠曲线的解析方法，处理成字典对象，数据结构为
+ @{
+    @"index": 0, //NSNumber类型 下标，对应第几分钟的数据
+    @"type": 0   //NSNumber类型 当前下标的睡眠状态，深睡(0)、浅睡(1)、快速眼动(2)、失眠(3)、苏醒(4)
+ }
+ 注：KH系列没有【快速眼动(2)、失眠(3)】两种状态
+ */
+- (NSArray<NSDictionary *> *)parseSleepLine;
+```
 
 
 
@@ -2605,7 +2619,7 @@ VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingMessageTy
 设备BT连接状态改变的回调
 
 ```objective-c
-@property (nonatomic, copy) void(^VPBTConnectStateChangeBlock)(VPDeviceBTState btState, BOOL mediaSwitchOpen);
+@property (nonatomic, copy) void(^VPBTConnectStateChangeBlock)(VPDeviceBTState btState, BOOL btSwitchOpen, BOOL mediaSwitchOpen);
 ```
 
 ### 回调参数解释
@@ -2613,6 +2627,7 @@ VPBleCentralManage.sharedBleManager().peripheralManage.veepooSDKSettingMessageTy
 | 参数            | 参数类型        | 备注                         |
 | --------------- | --------------- | ---------------------------- |
 | btState         | VPDeviceBTState | BT连接状态                   |
+| btSwitchOpen | BOOL            | 设备的BT开关是否开启 |
 | mediaSwitchOpen | BOOL            | 是否通过设备播放手机媒体音频 |
 
 ```objective-c
@@ -3859,11 +3874,11 @@ VPMultiBloodGlucoseModel
 
 VPMultiBloodGlucoseItemModel
 
-| 参数名 | 类型     | 备注                                               |
-| ------ | -------- | -------------------------------------------------- |
-| hour   | uint8_t  | 小时，24制式，[0, 23]                              |
-| minute | uint8_t  | 分钟，[0, 59]                                      |
-| value  | uint16_t | 对应的血糖值，值域[30, 150]，实际值域为[3.0, 15.0] |
+| 参数名 | 类型     | 备注                                                 |
+| ------ | -------- | ---------------------------------------------------- |
+| hour   | uint8_t  | 小时，24制式，[0, 23]                                |
+| minute | uint8_t  | 分钟，[0, 59]                                        |
+| value  | uint16_t | 对应的血糖值，值域[300, 1500]，实际值域为[3.0, 15.0] |
 
 ### 使用举例
 
