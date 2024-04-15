@@ -9,6 +9,7 @@
 | 1.0.4 | 添加获取设备充电状态和电量接口                               | 2023.09.07 |
 | 1.0.5 | 表盘传输和OTA添加电池电量限制等相关描述                      | 2023.09.11 |
 | 1.0.6 | 添加身体成分、血液成分、血糖多校准、联系人SOS设置、ECG离线存储等相关文档 | 2023.10.31 |
+| 1.0.7 | 添加血糖风险等级、体温整合到日常数据接口中相关文档           | 2024.04.15 |
 
 # SDK初始化
 
@@ -19,9 +20,9 @@
 
 * 先初始化VPBleCentralManage，也可以在主控制器中初始化，总之在使用蓝牙功能前初始化
 
-注意⚠️，SDK内部数据接口不支持并发操作，例如读取日常数据的过程中，不支持操作设备的开关状态。出现并发情况，无法保证指令操作的正常响应。应用层需自行考虑并发场景下的交互逻辑处理。
+**注意⚠️，SDK内部数据接口不支持并发操作，例如读取日常数据的过程中，不支持操作设备的开关状态。出现并发情况，无法保证指令操作的正常响应。应用层需自行考虑并发场景下的交互逻辑处理。**
 
-注意⚠️，iOS因为系统原因，允许多个应用同时连接同一个外围设备，如果您的手机中存在H Band或SDK DEMO，请勿同时连接同一个设备，可能回触发读取数据的死循环，引起异常。
+**注意⚠️，iOS因为系统原因，允许多个应用同时连接同一个外围设备，如果您的手机中存在H Band或SDK DEMO，请勿同时连接同一个设备，可能回触发读取数据的死循环，引起异常。**
 
 设备端自动测量产生的数据，可以通过SDK的相关接口将这些数据读取到APP端。读取这些自动测量产生的数据，SDK提供了两套方式，一种是SDK内部的DB持久化，用户调用 **【日常数据读取接口】等** 完成之后，从DB中获取持久化的数据对象。另一种是直接通过接口读取数据，由SDK外部自行进行持久化操作。
 
@@ -735,7 +736,8 @@ typedef NS_ENUM(NSInteger, VPReadDeviceBaseDataState) {//读取设备基本数�
 ### 示例代码
 
 ```swift
- //验证密码成功后开始读取手环的数据（睡眠、计步、心率、血压等基本数据）
+//验证密码成功后开始读取手环的数据（睡眠、计步、心率、血压、血氧值、血糖、血液成分等基本数据）
+//体温类型为5时，也在本接口中触发读取
 VPBleCentralManage.sharedBleManager().peripheralManage.veepooSdkStartReadDeviceAllData {[weak self] (readDeviceBaseDataState, totalDay, currentReadDayNumber, readCurrentDayProgress) in
     switch readDeviceBaseDataState {
     case .start: //开始读取数据
@@ -1048,7 +1050,9 @@ typedef NS_ENUM(NSInteger,VPTestHeartState) {//测试心率过程中的状态变
 
 ### 接口
 
-> 体温功能  0: 表示没有  1: 有体温但无自动测量  2: 有体温且有自动测量
+> 体温功能  0: 表示没有  1: 有体温但无自动测量  2/4/5: 有体温且有自动测量
+>
+> 体温类型5的自动测量数据读取被整合到日常数据读取中了，不需要调用单独的接口去触发读。
 
 ```objective-c
 @property (nonatomic, assign) NSUInteger temperatureType;
@@ -1110,6 +1114,7 @@ typedef NS_ENUM(NSUInteger, VPTemperatureTestState) {
 
 * 读取数据完成后存储在数据库中，直接从数据库中拿数据
 * 注意⚠️不要与hrv/血氧/日常数据等并发读取
+* 体温类型(temperatureType)为5时，不支持本接口
 
 ### 类名
 
@@ -3657,6 +3662,8 @@ typedef NS_ENUM(NSInteger, VPWeatherSettingState) {
 
 血糖值值域为：**[3.00, 15.00]**
 
+血糖风险等级需要设备的血糖类型值为5才支持；`bloodGlucoseType == 5`
+
 ### 前提
 
 设备已连接且支持该功能，调用日常数据读取完成之后，从SDK数据库中获取血糖历史数据
@@ -3690,13 +3697,15 @@ typedef NS_ENUM(NSInteger, VPWeatherSettingState) {
 NSDictionary *dataDic = {
     "time" = "16:30";
     "bloodGlucoses" =  [@"0.00"]; // 每5分钟的血糖值数组，数组中元素最少1个，至多5个。
+    "bloodGlucoseLevels" = [@"0"];//血糖值对应的风险等级，1-3分别为低、中、高，设备的血糖类型(bloodGlucoseType)为5才支持，如果有则与血糖值是一一对应的。注意这个Key使用前需要做非空判断
 }
 ```
 
-| 参数名        | 类型     | 备注              |
-| ------------- | -------- | ----------------- |
-| time          | NSString | 时间，格式：HH:mm |
-| bloodGlucoses | NSArray  | 血糖值数组        |
+| 参数名             | 类型     | 备注                               |
+| ------------------ | -------- | ---------------------------------- |
+| time               | NSString | 时间，格式：HH:mm                  |
+| bloodGlucoses      | NSArray  | 血糖值数组                         |
+| bloodGlucoseLevels | NSArray  | 血糖风险等级数组，与血糖值一一对应 |
 
 ### 使用举例
 
@@ -3725,8 +3734,10 @@ NSDictionary *dataDic = {
 
 公式：`floor((X mmol/L ) * 18 +0.5f) = Y mg/dL`
 
+**血糖类型(bloodGlucoseType)为5情况下，level风险等级才有效**
+
 ```objective-c
-- (void)veepooSDKTestBloodGlucoseStart:(BOOL)start testResult:(void(^)(VPDeviceBloodGlucoseTestState testState, NSUInteger testProgress, NSUInteger value))testResult;
+- (void)veepooSDKTestBloodGlucoseStart:(BOOL)start testResult:(void(^)(VPDeviceBloodGlucoseTestState testState, NSUInteger testProgress, NSUInteger value, NSUInteger level))testResult;
 ```
 
 ### 参数解释
@@ -3753,7 +3764,7 @@ typedef NS_ENUM(NSUInteger, VPDeviceBloodGlucoseTestState) {
 ```swift
 @IBAction func manualTestDataBtnAction(_ sender: UIButton) {
     sender.isSelected = !sender.isSelected
-    VPBleCentralManage.sharedBleManager()?.peripheralManage.veepooSDKTestBloodGlucoseStart(sender.isSelected, testResult: { [weak self](state, progress, value) in
+    VPBleCentralManage.sharedBleManager()?.peripheralManage.veepooSDKTestBloodGlucoseStart(sender.isSelected, testResult: { [weak self](state, progress, value, level) in
         var txt = ""
         if state == .unsupported{
             txt = "设备不支持该功能"
@@ -3771,7 +3782,7 @@ typedef NS_ENUM(NSUInteger, VPDeviceBloodGlucoseTestState) {
             txt = "设备佩戴检测失败"
         }
         if state == .open {
-            txt = "进度：\(progress) % 值：\(value)"
+            txt = "进度：\(progress) % 值：\(value) 等级：\(level)"
         }        
         _ = AppDelegate.showHUD(message: txt, hudModel: MBProgressHUDModeText, showView: self!.view)
     });
@@ -3833,7 +3844,7 @@ VPBleCentralManage.sharedBleManager()?.peripheralManage
 
 ### 前提
 
-血糖功能的类型为4(后期可能添加不同的类型，根据具体项目包含的功能判断)
+血糖功能的类型为4/5/7(后期可能添加不同的类型，根据具体项目包含的功能判断)
 
 ### 类名
 
